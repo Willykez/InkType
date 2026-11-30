@@ -1,0 +1,48 @@
+# Android bridge for the InkType engine: builds libinktype_android.so and the Kotlin bindings.
+#
+# This crate is deliberately NOT a member of the root workspace:
+#  * UniFFI's generated scaffolding contains `unsafe`, which the workspace forbids (`unsafe_code`).
+#  * UniFFI is MPL-2.0, which is not on the repository's licence allowlist (AGENTS.md).
+# Keeping it standalone leaves `cargo xtask ci` and the wasm build untouched.
+[package]
+name = "inktype-android"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+description = "UniFFI bridge between the InkType engine and a Kotlin / Jetpack Compose Android app"
+
+[workspace] # standalone workspace (see above)
+
+[lib]
+name = "inktype_android"
+crate-type = ["cdylib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+inktype-engine = { path = "../../crates/engine", default-features = false } # no desktop extras: mail merge, content controls, read aloud…
+inktype-fonts = { path = "../../crates/fonts" }
+uniffi = { version = "0.29", features = ["cli"] }
+serde_json = "1"
+thiserror = "2"
+
+# Same as the root workspace: craft-pdf needs the patched krilla (see the root Cargo.toml).
+[patch.crates-io]
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "c5a1cbfb5f9049f9270955caffb5bee5997aebf7" }
+
+# Everyday builds (debug APK, CI) stay quick: opt-level 3, thin LTO, 16 units. Release builds are compiled for size:
+# build.gradle.kts overrides these three through CARGO_PROFILE_RELEASE_* (opt-level "s", fat LTO, one unit) when the
+# task being built is a release one, so a plain `cargo build --release` here is unchanged.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 16
+debug = 0
+# "symbols" removes .symtab, which uniffi-bindgen --library needs to find the exported API;
+# AGP strips the packaged .so itself.
+strip = "debuginfo"
+# Session::run turns a panic into an error; keep unwinding so that safety net works.
+panic = "unwind"

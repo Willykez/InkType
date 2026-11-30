@@ -1,0 +1,41 @@
+//! Picture Format, Shape Format and Arrange: commands on the selected inline object.
+//!
+//! The selected object is the first picture/shape inside the selection (or right before the
+//! caret). Picture adjustments re-encode the bitmap (originals are kept for Reset Picture).
+
+use serde_json::{Value, json};
+use inktype_doc::graphic::GraphicKind;
+use inktype_doc::para::{Float, InlineObject, Wrap, WrapText};
+use inktype_doc::props::{Rgb, TextVert, VAlign};
+use inktype_doc::{Pos, StoryRef, TextBody};
+use inktype_geom::Spin;
+
+use super::sel_result;
+use crate::{CmdError, CmdResult, CommandSpec, Selection, Session, p};
+
+mod arrange;
+mod group;
+mod picture;
+mod select;
+mod shape;
+mod specs;
+
+pub use arrange::moves_with_text;
+pub(crate) use arrange::{anchor_paragraph, nearest_line};
+#[cfg(test)]
+use group::ungroup;
+pub use picture::{OriginalSize, PictureLook, cropped_original_size, fit_size, original_size};
+#[cfg(test)]
+use picture::{clear_background, grown, picture_style};
+#[cfg(test)]
+pub(crate) use select::all_objects;
+pub(crate) use select::{edit_obj, has_shape_or_canvas};
+#[cfg(test)]
+use select::{has_group, holds_ink, obj_size, with_obj};
+pub use select::{min_size, object_selection, picked_objects, selected, selected_all};
+#[cfg(test)]
+use shape::can_link;
+pub(crate) use shape::set_text_body;
+pub use shape::text_box_target;
+pub use specs::specs;
+
