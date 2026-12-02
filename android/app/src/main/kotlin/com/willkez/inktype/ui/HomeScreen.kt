@@ -235,7 +235,7 @@ fun HomeScreen(
 @Composable
 private fun ActionTile(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, modifier: Modifier, onClick: () -> Unit) {
     Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.78f)))).clickable(onClick = onClick).padding(12.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(color).clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))

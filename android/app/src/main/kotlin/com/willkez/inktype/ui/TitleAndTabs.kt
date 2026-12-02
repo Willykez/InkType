@@ -31,7 +31,7 @@ fun TitleBar(ui: EditorUiState, vm: EditorViewModel, d: Dispatcher, actions: Edi
     Surface(color = Color.Transparent, contentColor = Color.White) {
         Row(
             Modifier.fillMaxWidth()
-                .background(Brush.horizontalGradient(listOf(WordBlue, WordBlueDark)))
+                .background(WordBlue)
                 .statusBarsPadding().height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

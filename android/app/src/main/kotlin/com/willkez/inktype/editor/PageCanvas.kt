@@ -310,14 +310,23 @@ private fun PageItem(
         mutableStateOf(false)
     }
 
+    // While keys are arriving: the page with the caret redraws at once and at reduced resolution; every other page
+    // waits for a pause. A moment after the last key, the page is drawn again at full sharpness.
+    val isCaretPage = caret != null
     LaunchedEffect(
         revision,
         marks,
         index,
         (rasterScale * 20).roundToInt()
     ) {
-        vm.render(index, rasterScale)?.let {
+        if (vm.isTyping() && !isCaretPage) kotlinx.coroutines.delay(400)
+        val quick = vm.isTyping()
+        vm.render(index, if (quick) rasterScale * 0.6f else rasterScale)?.let {
             bitmap = it.asImageBitmap()
+        }
+        if (quick) {
+            kotlinx.coroutines.delay(250)
+            vm.render(index, rasterScale)?.let { bitmap = it.asImageBitmap() }
         }
 
         if (committed) {

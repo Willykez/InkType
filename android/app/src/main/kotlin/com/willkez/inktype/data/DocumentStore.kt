@@ -57,6 +57,13 @@ class DocumentStore(private val ctx: Context) {
         get() = prefs.getBoolean("auto_cap", true)
         set(v) { prefs.edit().putBoolean("auto_cap", v).apply() }
 
+    /** The fonts used lately, newest first, for the top of the font picker. */
+    fun recentFonts(): List<String> = prefs.getString("recent_fonts", "").orEmpty().split('\u001F').filter { it.isNotBlank() }
+    fun rememberFont(name: String) {
+        val next = (listOf(name) + recentFonts().filter { !it.equals(name, true) }).take(6)
+        prefs.edit().putString("recent_fonts", next.joinToString("\u001F")).apply()
+    }
+
     /** A readable name for the folder ("Documents/InkType"). */
     fun saveTreeName(): String? = saveTree()?.let { treeLabel(it) }
 

@@ -23,7 +23,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-private val GlowColours = listOf(Color(0xFF4285F4), Color(0xFFEA4335), Color(0xFFFBBC05), Color(0xFF34A853))
+private val GlowColours: List<Color> get() = listOf(WordBlue, WordBlue.copy(alpha = 0.45f))
 
 /** A band of colour that flows sideways, looping seamlessly: the first colour is repeated at the end. */
 private fun flowing(width: Float, shift: Float) =

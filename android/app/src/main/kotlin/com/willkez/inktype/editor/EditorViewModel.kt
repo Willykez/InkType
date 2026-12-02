@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -77,6 +78,8 @@ data class EditorUiState(
     val issue: JSONObject? = null,
     /** The grid of the table under the caret on every page it is drawn on (a long table runs over several). */
     val tableGeos: List<TableGeo> = emptyList(),
+    /** Bumped when a font is added, so drawn pages are refreshed. */
+    val fontGen: Int = 0,
     /** Indents and tab stops of the caret's paragraph. */
     val ruler: RulerInfo? = null,
     val showRuler: Boolean = true,
@@ -494,6 +497,13 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) { say("Could not prepare the file: ${e.message}") }
     }
 
+    // ---- fonts -----------------------------------------------------------------------------------------
+    fun recentFonts(): List<String> = store.recentFonts()
+    fun useFont(name: String) = store.rememberFont(name)
+    @Volatile private var fontGen = 0
+    /** Fonts were added: drop the drawn pages so text in a newly available font is drawn with it. */
+    fun fontsChanged() { fontGen++; pageCache.evictAll(); _ui.update { it.copy(fontGen = fontGen) } }
+
     /** A small picture of page 1 for the home screen's recent list. */
     private fun saveThumbnail() {
         val s = session ?: return
@@ -620,6 +630,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     private val commandEpoch = java.util.concurrent.atomic.AtomicInteger(0)
 
     private fun enqueue(e: Edit) {
+        lastEditMs = System.currentTimeMillis()
         pendingEdits.add(Queued(e, commandEpoch.get()))
         drainEdits()
     }
@@ -647,7 +658,7 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                 } catch (e: Exception) { say(e.message ?: "Edit failed") }
-                refresh()
+                refreshTyping()
             } finally {
                 draining.set(false)
             }
@@ -674,8 +685,15 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     fun undo() = launchEngine { session?.undo(); refresh() }
     fun redo() = launchEngine { session?.redo(); refresh() }
 
-    fun copy(cut: Boolean, toClipboard: (String) -> Unit) =
-        run(if (cut) "edit.cut" else "edit.copy") { _ -> launchEngine { session?.clipboardText()?.let { t -> withContext(Dispatchers.Main) { toClipboard(t) } } } }
+    fun copy(cut: Boolean, toClipboard: (String) -> Unit) = launchEngine {
+        val s = session ?: return@launchEngine
+        try {
+            s.execute(if (cut) "edit.cut" else "edit.copy", "")
+            val text = s.clipboardText()
+            withContext(Dispatchers.Main) { toClipboard(text) }
+            if (cut) refresh() else refreshSelection() // a copy changes nothing in the document
+        } catch (e: Exception) { say(e.message ?: "Copy failed") }
+    }
 
     fun paste(systemText: String) = launchEngine {
         try { session?.paste(systemText); refresh() } catch (e: Exception) { say(e.message ?: "Paste failed") }
@@ -783,11 +801,30 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
         run(command, params)
     }
 
-    fun selectWord(page: Int, x: Float, y: Float) = launchEngine { session?.selectWordAt(page.toUInt(), x, y); refresh() }
-    fun selectParagraph(page: Int, x: Float, y: Float) = launchEngine { session?.selectParagraphAt(page.toUInt(), x, y); refresh() }
-    fun selectBetween(ap: Int, ax: Float, ay: Float, bp: Int, bx: Float, by: Float) = launchEngine {
-        runCatching { session?.selectBetween(ap.toUInt(), ax, ay, bp.toUInt(), bx, by) }
-        refresh()
+    fun selectWord(page: Int, x: Float, y: Float) = launchEngine { session?.selectWordAt(page.toUInt(), x, y); refreshSelection() }
+    fun selectParagraph(page: Int, x: Float, y: Float) = launchEngine { session?.selectParagraphAt(page.toUInt(), x, y); refreshSelection() }
+
+    private class DragSelection(val ap: Int, val ax: Float, val ay: Float, val bp: Int, val bx: Float, val by: Float)
+    private val pendingSelection = java.util.concurrent.atomic.AtomicReference<DragSelection?>(null)
+    private val selectionDraining = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Dragging a selection handle sends a position on every touch move, far faster than the engine can answer. Only the
+     * newest position matters, so older ones that have not run yet are dropped: the highlight follows the finger
+     * instead of trailing behind it.
+     */
+    fun selectBetween(ap: Int, ax: Float, ay: Float, bp: Int, bx: Float, by: Float) {
+        pendingSelection.set(DragSelection(ap, ax, ay, bp, bx, by))
+        if (!selectionDraining.compareAndSet(false, true)) return
+        launchEngine(bumpEpoch = false) {
+            try {
+                while (true) {
+                    val d = pendingSelection.getAndSet(null) ?: break
+                    runCatching { session?.selectBetween(d.ap.toUInt(), d.ax, d.ay, d.bp.toUInt(), d.bx, d.by) }
+                    refreshSelection()
+                }
+            } finally { selectionDraining.set(false) }
+        }
     }
 
     // ---- UI state ----------------------------------------------------------------------------
@@ -863,15 +900,22 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
     suspend fun render(page: Int, scale: Float): Bitmap? = withContext(Dispatchers.Default) {
         val s = session ?: return@withContext null
         val rev = _ui.value.state?.revision ?: 0uL
-        val key = "$rev:${_ui.value.state?.showMarks}:$page:${(scale * 100).toInt()}"
+        val key = "$rev:$fontGen:${_ui.value.state?.showMarks}:$page:${(scale * 100).toInt()}"
         pageCache.get(key)?.let { return@withContext it }
-        runCatching {
-            val img = s.renderPage(page.toUInt(), scale)
-            val bmp = Bitmap.createBitmap(img.width.toInt(), img.height.toInt(), Bitmap.Config.ARGB_8888)
-            bmp.copyPixelsFromBuffer(ByteBuffer.wrap(img.rgba))
-            pageCache.put(key, bmp); bmp
-        }.getOrNull()
+        // The engine is locked while it draws, so renders run one at a time; a render that waited its turn behind
+        // newer keystrokes is skipped instead of holding the engine for a picture nobody will see.
+        renderLock.withLock {
+            pageCache.get(key)?.let { return@withLock it }
+            if (isTyping() && (_ui.value.state?.revision ?: 0uL) != rev) return@withLock null
+            runCatching {
+                val img = s.renderPage(page.toUInt(), scale)
+                val bmp = Bitmap.createBitmap(img.width.toInt(), img.height.toInt(), Bitmap.Config.ARGB_8888)
+                bmp.copyPixelsFromBuffer(ByteBuffer.wrap(img.rgba))
+                pageCache.put(key, bmp); bmp
+            }.getOrNull()
+        }
     }
+    private val renderLock = kotlinx.coroutines.sync.Mutex()
 
     // ---- internals ---------------------------------------------------------------------------
 
@@ -888,6 +932,35 @@ class EditorViewModel(app: Application) : AndroidViewModel(app) {
                 say(e.message ?: "Something went wrong")
             }
         }
+    }
+
+    // ---- cheap updates while typing and selecting --------------------------------------------------------
+    // A keystroke only changes the page list, the caret and the selection. Everything else the full refresh computes
+    // (which commands are enabled, the ruler, object and table geometry) is rebuilt once typing pauses, so the work
+    // between a key press and the caret moving stays small.
+
+    @Volatile private var lastEditMs = 0L
+    /** True while keystrokes are arriving: the canvas then draws cheaply and leaves the other pages for later. */
+    fun isTyping(): Boolean = System.currentTimeMillis() - lastEditMs < 350
+
+    private var fullRefreshJob: Job? = null
+    private fun scheduleFullRefresh() {
+        fullRefreshJob?.cancel()
+        fullRefreshJob = viewModelScope.launch(engineThread) { delay(350); refresh() }
+    }
+
+    private fun refreshTyping() {
+        val s = session ?: return
+        val st = s.state()
+        if (st.dirty) scheduleAutosave()
+        _ui.update { it.copy(pages = s.pages(), state = st, caret = s.caret(), selection = s.selectionRects()) }
+        scheduleFullRefresh()
+    }
+
+    /** After a selection change that touches no text: the state, the caret and the highlight. */
+    private fun refreshSelection() {
+        val s = session ?: return
+        _ui.update { it.copy(state = s.state(), caret = s.caret(), selection = s.selectionRects()) }
     }
 
     private fun refresh() {

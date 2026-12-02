@@ -756,6 +756,25 @@ pub fn register_fonts(dirs: Vec<String>) -> u32 {
     u32::try_from(inktype_fonts::FontDb::global().add_document_fonts(files)).unwrap_or(u32::MAX)
 }
 
+/// Every font family the engine can draw with: the bundled fonts, the phone's, and any the user added.
+/// This is what the font picker lists; any of these names can be typed into a document.
+#[uniffi::export]
+pub fn font_families() -> Vec<String> {
+    inktype_fonts::FontDb::global().families()
+}
+
+/// Add one font file (a .ttf, .otf, .ttc or web font the user picked) for this session. Returns how many font
+/// styles it added; 0 means the file was not a usable font. The Kotlin side copies the file into the app's font
+/// folder first, so it is registered again with the others at every start.
+#[uniffi::export]
+pub fn register_font_file(path: String) -> u32 {
+    let p = std::path::Path::new(&path);
+    let Ok(bytes) = std::fs::read(p) else { return 0 };
+    let Ok(data) = inktype_fonts::decode_font_file(&bytes) else { return 0 };
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("font").to_owned();
+    u32::try_from(inktype_fonts::FontDb::global().add_document_fonts(vec![(data, stem)])).unwrap_or(u32::MAX)
+}
+
 /// Standard base64 (RFC 4648, padded) — the engine takes picture bytes as base64 text.
 fn base64(data: &[u8]) -> String {
     const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

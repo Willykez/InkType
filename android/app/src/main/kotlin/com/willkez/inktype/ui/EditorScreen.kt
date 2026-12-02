@@ -35,6 +35,15 @@ fun EditorScreen(vm: EditorViewModel, actions: EditorActions) {
     val snackbar = remember { SnackbarHostState() }
     val st = ui.state
 
+    // The ribbon has dozens of buttons. A keystroke changes the caret, the page list and counters, none of which it shows,
+    // so it keeps its last state until something it does show changes (a tab, a toggle, a formatting state).
+    val ribbonView = ui.copy(
+        pages = emptyList(), caret = null, selection = emptyList(), tableGeos = emptyList(), ruler = null, obj = null,
+        issue = null, message = null, result = null, scrollToPage = null, scrollTick = 0,
+        state = st?.copy(dirty = false, wordCount = 0uL, pageCount = 0u, revision = 0uL, canUndo = false, canRedo = false),
+    )
+    val ribbonUi = remember(ribbonView) { ui }
+
     val model = ui.ribbon
     val contextTabs = model?.contextTabs?.filter { t -> model.tabCmds(t).any { it.id in ui.enabled } }.orEmpty()
     val tab = if (ui.tab in (model?.tabs.orEmpty() + contextTabs)) ui.tab else "Home"
@@ -46,12 +55,12 @@ fun EditorScreen(vm: EditorViewModel, actions: EditorActions) {
     Box(Modifier.fillMaxSize().background(RibbonBg)) {
         Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
             TitleBar(ui, vm, d, actions)
-            RibbonTabs(ui, tab, contextTabs, vm)
-            AnimatedVisibility(ribbonShown) { RibbonBody(ui, tab, d) }
+            RibbonTabs(ribbonUi, tab, contextTabs, vm)
+            AnimatedVisibility(ribbonShown) { RibbonBody(ribbonUi, tab, d) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 PageCanvas(
                     vm = vm, pages = ui.pages, caret = ui.caret, selection = ui.selection,
-                    revision = st?.revision ?: 0uL, zoom = ui.zoom, onZoom = vm::setZoom, marks = st?.showMarks == true, obj = ui.obj, tableGeos = ui.tableGeos, ruler = ui.ruler,
+                    revision = (st?.revision ?: 0uL) + ui.fontGen.toULong() * 1_000_000uL, zoom = ui.zoom, onZoom = vm::setZoom, marks = st?.showMarks == true, obj = ui.obj, tableGeos = ui.tableGeos, ruler = ui.ruler,
                     scrollToPage = ui.scrollToPage, scrollTick = ui.scrollTick,
                     draw = ui.drawTool?.let { com.willkez.inktype.editor.DrawSettings(it, ui.drawColor, ui.drawWidth, ui.stylusOnly) },
                     onTapped = { typingReset++; runCatching { focus.requestFocus() }; keyboard?.show(); keyboardShown = true },

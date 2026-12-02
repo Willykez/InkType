@@ -187,9 +187,7 @@ private fun StylesContent(ui: EditorUiState, d: Dispatcher) {
 private fun FormatContent(ui: EditorUiState, d: Dispatcher) {
     val st = ui.state
     PanelSection("Font") {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FONTS.forEach { f -> FilterChip(st?.font == f, { d.id("format.font", mapOf("name" to f)) }, { Text(f) }) }
-        }
+        FontCombo(st?.font ?: "Calibri", 220, d)
     }
     PanelSection("Size") {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

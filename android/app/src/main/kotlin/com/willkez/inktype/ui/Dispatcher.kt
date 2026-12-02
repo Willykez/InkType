@@ -30,7 +30,7 @@ object AppTheme {
 }
 val WordBlue: Color get() = AppTheme.current.primary
 val WordBlueDark: Color get() = AppTheme.current.dark
-val ThemeGradient: List<Color> get() = AppTheme.current.gradient
+val ThemeGradient: List<Color> get() = AppTheme.current.primary.let { listOf(it, it) }
 // Neutral chrome that follows the light/dark choice (AppTheme.dark). Getters, so every use is theme-aware.
 val RibbonBg: Color get() = if (AppTheme.dark) Color(0xFF2A2A2E) else Color(0xFFF3F3F3)
 /** The flat ribbon surface, its icon ink and the hairlines between groups: neutral, like the desktop app. */
@@ -46,32 +46,26 @@ val TextMuted: Color get() = if (AppTheme.dark) Color(0xFFA6A9B3) else Color(0xF
 val Danger: Color get() = if (AppTheme.dark) Color(0xFFFF8A80) else Color(0xFFC00000)
 val ContextAccent = Color(0xFFC55A11)
 
-// ---- Rich palette: every tab, group, screen and file type gets its own colour ------------------
-val PaletteBlue = Color(0xFF2B579A)
-val PaletteTeal = Color(0xFF00897B)
-val PalettePurple = Color(0xFF8E24AA)
-val PalettePink = Color(0xFFD81B60)
-val PaletteOrange = Color(0xFFEF6C00)
-val PaletteGreen = Color(0xFF2E7D32)
-val PaletteIndigo = Color(0xFF3949AB)
+// ---- The app's own colours: one accent and neutrals --------------------------------------------
+// The interface uses a single accent colour (the app theme) so it stays calm. Rich colour belongs to the user's
+// work: the font, highlight, shading, page and pen pickers offer the full range. These names remain so existing
+// screens keep compiling; all of them now resolve to the one accent, except the two that carry meaning.
+val PaletteBlue: Color get() = WordBlue
+val PaletteTeal: Color get() = WordBlue
+val PalettePurple: Color get() = WordBlue
+val PalettePink: Color get() = WordBlue
+val PaletteOrange: Color get() = WordBlue
+val PaletteGreen: Color get() = WordBlue
+val PaletteIndigo: Color get() = WordBlue
+val PaletteCyan: Color get() = WordBlue
+/** Meaning, not decoration: PDF files and errors. */
 val PaletteCrimson = Color(0xFFC62828)
-val PaletteCyan = Color(0xFF00838F)
+/** A gentle warning. */
 val PaletteAmber = Color(0xFFF9A825)
-val Palette = listOf(PaletteBlue, PaletteTeal, PalettePurple, PalettePink, PaletteOrange, PaletteGreen, PaletteIndigo, PaletteCrimson, PaletteCyan, PaletteAmber)
+val Palette: List<Color> get() = listOf(WordBlue)
 
-/** The colour a ribbon tab (and everything inside it) is drawn in. */
-fun tabColor(tab: String): Color = when (tab) {
-    "Home" -> PaletteBlue
-    "Insert" -> PaletteTeal
-    "Draw" -> PalettePurple
-    "Design" -> PalettePink
-    "Layout" -> PaletteOrange
-    "References" -> PaletteGreen
-    "Review" -> PaletteCrimson
-    "View" -> PaletteCyan
-    "Table Design", "Table Layout", "Picture Format" -> ContextAccent
-    else -> Palette[(tab.hashCode() and 0x7fffffff) % Palette.size]
-}
+/** Ribbon tabs share the accent; only the tabs that appear for a selection (table, picture, shape…) get the warm one. */
+fun tabColor(tab: String): Color = if (tab in RIBBON_TABS) WordBlue else ContextAccent
 
 /** A pale wash of `c` (0 = white, 1 = full colour), for backgrounds that should still read as that colour. */
 fun tint(c: Color, amount: Float = 0.12f): Color = lerp(if (AppTheme.dark) Color(0xFF1F1F23) else Color.White, c, amount)
@@ -79,29 +73,27 @@ fun tint(c: Color, amount: Float = 0.12f): Color = lerp(if (AppTheme.dark) Color
 /** The accent of the ribbon tab being drawn; group titles, dividers and toggles pick it up. */
 val LocalAccent = compositionLocalOf { WordBlue }
 
-/** Workspace behind the pages: a soft multi-colour wash instead of flat grey. */
+/** The area behind the pages: flat and neutral, so the paper is the only thing with colour. */
 val WorkspaceBrush: Brush get() = Brush.linearGradient(
-    if (AppTheme.dark) listOf(Color(0xFF1C2433), Color(0xFF261F36), Color(0xFF331F2B), Color(0xFF332A1E))
-    else listOf(Color(0xFFBBD7FF), Color(0xFFD9C8FF), Color(0xFFFFC9E0), Color(0xFFFFE0B8)),
+    (if (AppTheme.dark) Color(0xFF1C1D21) else Color(0xFFE6E8EC)).let { listOf(it, it) },
 )
 
-/** Background wash of the home and explorer screens. */
+/** Background of the home and explorer screens. */
 val PageWash: Brush get() = Brush.verticalGradient(
-    if (AppTheme.dark) listOf(Color(0xFF16181F), Color(0xFF1B1824), Color(0xFF21171E), Color(0xFF211C16))
-    else listOf(Color(0xFFE3EEFF), Color(0xFFF0E6FF), Color(0xFFFFE8F1), Color(0xFFFFF1DC)),
+    (if (AppTheme.dark) Color(0xFF17181C) else Color(0xFFF4F5F7)).let { listOf(it, it) },
 )
 
 /** Colour and short label for a document type (home screen, recent list, explorer). */
 fun typeStyle(ext: String): Pair<Color, String> = when (ext.lowercase()) {
     "pdf" -> PaletteCrimson to "PDF"
-    "txt" -> Color(0xFF546E7A) to "TXT"
-    "md" -> PaletteIndigo to "MD"
-    "odt" -> PaletteTeal to "ODT"
-    "html", "htm" -> PaletteOrange to "HTM"
-    "rtf" -> PalettePurple to "RTF"
-    "doc" -> PaletteCyan to "DOC"
-    "docm", "dotx" -> PalettePink to "DOC"
-    else -> PaletteBlue to "DOCX"
+    "txt" -> Color(0xFF6B7280) to "TXT"
+    "md" -> Color(0xFF6B7280) to "MD"
+    "html", "htm" -> Color(0xFF6B7280) to "HTM"
+    "rtf" -> Color(0xFF6B7280) to "RTF"
+    "odt" -> WordBlue to "ODT"
+    "doc" -> WordBlue to "DOC"
+    "docm", "dotx" -> WordBlue to "DOC"
+    else -> WordBlue to "DOCX"
 }
 
 /**

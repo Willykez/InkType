@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.willkez.inktype.editor.EditorUiState
 
-val FONTS = listOf("Inter", "Roboto", "Noto Serif", "JetBrains Mono", "Aptos", "Calibri", "Arial", "Times New Roman", "Georgia", "Verdana", "Courier New", "Cambria", "Consolas", "Segoe UI", "Roboto", "Noto Serif", "Open Sans")
 val SIZES = listOf(8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72)
 
 private val BULLETS = listOf("Round bullet •" to "bullet", "Circle ○" to "○", "Square ■" to "■", "Arrow ➢" to "➢", "Check ✓" to "✓", "Dash –" to "–")
@@ -170,7 +169,7 @@ private fun HomeGroups(ui: EditorUiState, d: Dispatcher) {
     GroupBox("Font") {
         Column(Modifier.padding(horizontal = 2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Combo(st?.font ?: "Calibri", 112, FONTS.map { f -> MenuEntry(f) { d.id("format.font", mapOf("name" to f)) } })
+                FontCombo(st?.font ?: "Calibri", 112, d)
                 Spacer(Modifier.width(4.dp))
                 Combo(st?.size?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() } ?: "11", 52, SIZES.map { sz -> MenuEntry("$sz") { d.id("format.size", mapOf("size" to sz)) } })
                 Tool(ui, d, "format.growFont", "Grow font", Icons.Default.Add)

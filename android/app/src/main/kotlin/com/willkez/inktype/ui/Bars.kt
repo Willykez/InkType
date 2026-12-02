@@ -85,7 +85,7 @@ fun MiniToolbar(ui: EditorUiState, d: Dispatcher, modifier: Modifier = Modifier)
     Surface(modifier, shape = RoundedCornerShape(10.dp), color = SurfaceWhite, shadowElevation = 10.dp, tonalElevation = 2.dp) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             AiQuickMenu(d.vm)
-            Combo(st.font ?: "Calibri", 104, FONTS.map { f -> MenuEntry(f) { d.id("format.font", mapOf("name" to f)) } })
+            FontCombo(st.font ?: "Calibri", 104, d)
             Spacer(Modifier.width(4.dp))
             Combo(st.size?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() } ?: "11", 48, SIZES.map { s -> MenuEntry("$s") { d.id("format.size", mapOf("size" to s)) } })
             Tool(ui, d, "format.bold", "Bold", Icons.Default.FormatBold, st.bold)

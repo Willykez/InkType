@@ -69,7 +69,7 @@ fun ThemeDialog(selected: Int, mode: Int, onPick: (Int) -> Unit, onMode: (Int) -
                             .clickable { onPick(i) }.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(34.dp).background(Brush.linearGradient(spec.gradient), CircleShape))
+                        Box(Modifier.size(34.dp).background(spec.primary, CircleShape))
                         Text(spec.name, Modifier.padding(start = 12.dp).weight(1f), fontWeight = FontWeight.Medium)
                         if (i == selected) Text("✓", color = spec.primary, fontWeight = FontWeight.Bold)
                     }
